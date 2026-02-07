@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Consola Cuartel General - Emiliano</title>
+    <!-- Tailwind CSS para Estilos -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- React y Babel para ejecutar JSX en el navegador -->
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body { margin: 0; overflow: hidden; background: #020617; font-family: sans-serif; }
+        .perspective-2000 { perspective: 2000px; }
+        .transform-style-3d { transform-style: preserve-3d; }
+        .rotate-x-25 { transform: rotateX(25deg); }
+        /* Estilo para que Lucide funcione correctamente */
+        .lucide { display: inline-block; vertical-align: middle; }
+        /* Animación para memorias */
+        @keyframes float {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+        .memory-ball { animation: float 3s ease-in-out infinite; }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        // Componente Icon optimizado para carga dinámica en entornos externos (GitHub)
+        const Icon = ({ name, size = 24, className = "" }) => {
+            const iconRef = useRef(null);
+
+            useEffect(() => {
+                const timer = setTimeout(() => {
+                    if (iconRef.current && window.lucide) {
+                        iconRef.current.innerHTML = '';
+                        const i = document.createElement('i');
+                        i.setAttribute('data-lucide', name.toLowerCase());
+                        if (className) i.className = className;
+                        i.style.width = `${size}px`;
+                        i.style.height = `${size}px`;
+                        iconRef.current.appendChild(i);
+                        
+                        window.lucide.createIcons({
+                            attrs: {
+                                strokeWidth: 2,
+                                width: size,
+                                height: size
+                            }
+                        });
+                    }
+                }, 50); // Pequeño delay para asegurar que el DOM esté listo
+                return () => clearTimeout(timer);
+            }, [name, size, className]);
+
+            return <span ref={iconRef} className="inline-flex items-center justify-center pointer-events-none" />;
+        };
+
+        const HeadquartersConsole = () => {
+            const [activeEmotion, setActiveEmotion] = useState('neutral');
+            const [memories, setMemories] = useState([]);
+            const [gameMode, setGameMode] = useState(false);
+            const [gameSequence, setGameSequence] = useState([]);
+            const [playerSequence, setPlayerSequence] = useState([]);
+            const [level, setLevel] = useState(1);
+            const [message, setMessage] = useState("SISTEMA OPERATIVO EMILIANO v4.0");
+            const [isProcessing, setIsProcessing] = useState(false);
+
+            const controls = [
+                { id: 'joy', type: 'fader', color: 'bg-yellow-400', label: 'Alegría', pos: 'left-[12%] top-[18%]' },
+                { id: 'sadness', type: 'orb', color: 'bg-blue-500', label: 'Tristeza', pos: 'left-[20%] top-[42%]' },
+                { id: 'fear', type: 'shifter', color: 'bg-purple-600', label: 'Temor', pos: 'left-[15%] top-[68%]' },
+                { id: 'ennui', type: 'switch', color: 'bg-pink-200', label: 'Amor', pos: 'left-[5%] top-[42%]' },
+                { id: 'anxiety', type: 'knob', color: 'bg-orange-500', label: 'Ansiedad', pos: 'left-[46%] top-[42%]' },
+                { id: 'shame', type: 'massive', color: 'bg-pink-400', label: 'Vergüenza', pos: 'left-[28%] top-[68%]' },
+                { id: 'idea', type: 'bulb', color: 'bg-yellow-100', label: 'Idea', pos: 'left-[45%] top-[68%]' },
+                { id: 'anger', type: 'nuclear', color: 'bg-red-600', label: 'Furia', pos: 'right-[12%] top-[18%]' },
+                { id: 'disgust', type: 'lever', color: 'bg-green-500', label: 'Desagrado', pos: 'right-[20%] top-[42%]' },
+                { id: 'envy', type: 'dual', color: 'bg-teal-400', label: 'Envidia', pos: 'right-[15%] top-[68%]' },
+                { id: 'nostalgia', type: 'dial', color: 'bg-amber-100', label: 'Nostalgia', pos: 'right-[5%] top-[42%]' },
+                { id: 'island', type: 'toggle', color: 'bg-yellow-600', label: 'Esperanza', pos: 'right-[30%] top-[68%]' },
+            ];
+
+            const handleInteraction = (e, controlId) => {
+                e.stopPropagation();
+                if (isProcessing) return;
+
+                const control = controls.find(c => c.id === controlId);
+                setActiveEmotion(controlId);
+                
+                const newMemory = { id: Date.now(), color: control.color };
+                setMemories(prev => [newMemory, ...prev].slice(0, 15));
+
+                if (!gameMode) {
+                    setMessage(`ACTIVADO: ${control.label.toUpperCase()}`);
+                    setTimeout(() => setActiveEmotion('neutral'), 800);
+                } else {
+                    const nextPlayerSeq = [...playerSequence, controlId];
+                    setPlayerSequence(nextPlayerSeq);
+                    
+                    if (nextPlayerSeq[nextPlayerSeq.length - 1] !== gameSequence[nextPlayerSeq.length - 1]) {
+                        handleGameOver();
+                    } else if (nextPlayerSeq.length === gameSequence.length) {
+                        handleLevelWin();
+                    }
+                }
+            };
+
+            const handleGameOver = () => {
+                setIsProcessing(true);
+                setActiveEmotion('error');
+                setMessage("¡ERROR! SECUENCIA ERRÓNEA");
+                setGameMode(false);
+                setTimeout(() => {
+                    setActiveEmotion('neutral');
+                    setIsProcessing(false);
+                    setMessage("CONSOLA REINICIADA");
+                }, 1500);
+            };
+
+            const handleLevelWin = () => {
+                setIsProcessing(true);
+                setMessage("¡CONEXIÓN LOGRADA!");
+                setTimeout(() => {
+                    setLevel(l => l + 1);
+                    const nextSeq = [...gameSequence, controls[Math.floor(Math.random() * controls.length)].id];
+                    setGameSequence(nextSeq);
+                    setPlayerSequence([]);
+                    playSequence(nextSeq);
+                }, 800);
+            };
+
+            const startGame = () => {
+                setGameMode(true);
+                setLevel(1);
+                setPlayerSequence([]);
+                const initialSeq = [controls[Math.floor(Math.random() * controls.length)].id];
+                setGameSequence(initialSeq);
+                playSequence(initialSeq);
+            };
+
+            const playSequence = async (sequence) => {
+                setIsProcessing(true);
+                setMessage("OBSERVA LA CONSOLA...");
+                await new Promise(r => setTimeout(r, 600));
+
+                for (const id of sequence) {
+                    setActiveEmotion(id);
+                    await new Promise(r => setTimeout(r, 600));
+                    setActiveEmotion('neutral');
+                    await new Promise(r => setTimeout(r, 200));
+                }
+
+                setIsProcessing(false);
+                setMessage("REPRODUCE LA SECUENCIA");
+            };
+
+            const getEnvColor = () => {
+                const map = {
+                    joy: 'via-yellow-400/20', sadness: 'via-blue-500/30', anger: 'via-red-600/40',
+                    disgust: 'via-green-500/20', fear: 'via-purple-600/30', anxiety: 'via-orange-500/40',
+                    ennui: 'via-indigo-900/50', envy: 'via-teal-400/30', shame: 'via-pink-400/30',
+                    nostalgia: 'via-amber-200/20', idea: 'via-white/40', error: 'via-red-600'
+                };
+                return activeEmotion !== 'neutral' ? `from-slate-950 ${map[activeEmotion] || ''} to-slate-900` : 'from-slate-950 via-slate-900 to-slate-950';
+            };
+
+            return (
+                <div className={`relative w-full h-screen overflow-hidden transition-all duration-700 bg-gradient-to-b ${getEnvColor()}`}>
+                    
+                    {/* Tubo de Memorias */}
+                    <div className="absolute left-6 top-6 bottom-40 w-20 bg-white/10 backdrop-blur-xl rounded-full border border-white/20 p-2 flex flex-col-reverse items-center gap-2 overflow-hidden z-50 shadow-2xl">
+                        {memories.map(m => (
+                            <div key={m.id} className={`w-14 h-14 rounded-full ${m.color} shadow-lg border border-white/40 flex-shrink-0 memory-ball`}>
+                                <div className="w-full h-full rounded-full bg-gradient-to-tr from-black/20 to-white/60"></div>
+                            </div>
+                        ))}
+                    </div>
+
+                    {/* LA CONSOLA */}
+                    <div className="absolute bottom-[-5%] left-1/2 -translate-x-1/2 w-[95%] max-w-6xl h-[75%] z-20 perspective-2000">
+                        <div className="relative w-full h-full bg-neutral-100 rounded-t-[250px] shadow-[0_-30px_100px_rgba(0,0,0,0.4)] border-t-[15px] border-white transform-style-3d rotate-x-25">
+                            
+                            {/* Pantalla Central */}
+                            <div className="absolute top-8 left-1/2 -translate-x-1/2 w-80 h-36 bg-slate-950 rounded-[40px] border-8 border-slate-300 shadow-[inset_0_0_20px_black] flex flex-col items-center justify-center p-4 z-40">
+                                <div className={`text-[10px] font-bold tracking-widest ${activeEmotion === 'error' ? 'text-red-500' : 'text-cyan-400'}`}>
+                                    {gameMode ? 'SINCRONIZACIÓN EMILIANO' : 'ESTADO DEL SISTEMA'}
+                                </div>
+                                <div className="text-white font-mono text-center text-xs mt-1 uppercase leading-tight">{message}</div>
+                                {gameMode && <div className="text-yellow-400 font-black text-4xl mt-1">{level}</div>}
+                            </div>
+
+                            {/* Controles Interactivos */}
+                            <div className="absolute inset-0 z-30">
+                                {controls.map((c) => (
+                                    <div
+                                        key={c.id}
+                                        onClick={(e) => handleInteraction(e, c.id)}
+                                        className={`absolute ${c.pos} cursor-pointer select-none active:scale-90 transition-transform hover:brightness-110`}
+                                        style={{ transform: 'translateZ(60px)' }}
+                                    >
+                                        <div className="relative flex flex-col items-center pointer-events-none">
+                                            {/* Joy Fader */}
+                                            {c.type === 'fader' && (
+                                                <div className="w-14 h-36 bg-slate-300 rounded-3xl border-4 border-slate-400 p-1 shadow-inner relative">
+                                                    <div className="w-1 h-full bg-slate-500 mx-auto rounded-full"></div>
+                                                    <div className={`absolute left-1/2 -translate-x-1/2 w-10 h-12 ${c.color} rounded-lg shadow-md border-b-4 border-yellow-600 transition-all duration-300 ${activeEmotion === c.id ? 'top-20' : 'top-2'}`}></div>
+                                                </div>
+                                            )}
+
+                                            {/* Anger Nuclear */}
+                                            {c.type === 'nuclear' && (
+                                                <div className={`w-20 h-20 bg-red-900 rounded-full p-1 border-4 border-red-800 shadow-xl transition-all ${activeEmotion === c.id ? 'translate-y-2' : ''}`}>
+                                                    <div className={`w-full h-full bg-red-600 rounded-full border-b-[10px] border-red-950 ${activeEmotion === c.id ? 'border-b-0' : ''}`}></div>
+                                                </div>
+                                            )}
+
+                                            {/* Anxiety Knob */}
+                                            {c.type === 'knob' && (
+                                                <div className={`w-18 h-18 bg-orange-500 rounded-full border-4 border-orange-200 shadow-lg flex items-center justify-center transition-transform duration-700 ${activeEmotion === c.id ? 'rotate-[180deg]' : ''}`}>
+                                                    <div className="w-1 h-8 bg-orange-900 rounded-full"></div>
+                                                </div>
+                                            )}
+
+                                            {/* Orb Emotions */}
+                                            {c.type === 'orb' && (
+                                                <div className={`w-20 h-20 bg-blue-500 rounded-full shadow-[inset_-5px_-5px_20px_black] border-2 border-blue-300 transition-all ${activeEmotion === c.id ? 'brightness-150 scale-110 shadow-[0_0_30px_rgba(59,130,246,0.5)]' : ''}`}></div>
+                                            )}
+
+                                            {/* Massive Buttons */}
+                                            {c.type === 'massive' && (
+                                                <div className={`w-36 h-16 bg-pink-400 rounded-full border-b-8 border-pink-600 shadow-xl transition-all ${activeEmotion === c.id ? 'translate-y-2 border-b-0' : ''}`}></div>
+                                            )}
+
+                                            {/* Levers */}
+                                            {c.type === 'lever' && (
+                                                <div className="w-12 h-24 bg-slate-400 rounded-xl p-1 shadow-inner flex justify-center">
+                                                    <div className={`w-3 h-16 ${c.color} rounded-full origin-bottom transition-transform duration-300 ${activeEmotion === c.id ? '-rotate-45' : 'rotate-0'}`}></div>
+                                                </div>
+                                            )}
+
+                                            {/* Bulb */}
+                                            {c.type === 'bulb' && (
+                                                <div className={`w-20 h-20 bg-slate-800 rounded-full border-4 border-yellow-300 flex items-center justify-center transition-all ${activeEmotion === c.id ? 'bg-yellow-100 shadow-[0_0_40px_yellow]' : ''}`}>
+                                                    <Icon name="Lightbulb" size={32} className={activeEmotion === c.id ? 'text-yellow-600' : 'text-slate-500'} />
+                                                </div>
+                                            )}
+
+                                            {/* Default Buttons */}
+                                            {(['switch', 'dial', 'toggle', 'shifter', 'dual'].includes(c.type)) && (
+                                                <div className={`w-14 h-14 ${c.color} rounded-full border-b-4 border-black/20 shadow-lg flex items-center justify-center transition-all ${activeEmotion === c.id ? 'translate-y-1 border-b-0 brightness-125' : ''}`}>
+                                                    {c.id === 'island' && <Icon name="Ship" size={24} />}
+                                                    {c.id === 'nostalgia' && <Icon name="Coffee" size={24} />}
+                                                    {c.id === 'ennui' && <Icon name="Zap" size={24} />}
+                                                </div>
+                                            )}
+                                            <span className="mt-1 text-[9px] font-bold text-slate-500 uppercase tracking-tighter">{c.label}</span>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Botón Flotante de Inicio */}
+                    <div className="absolute bottom-6 right-8 z-50">
+                        {!gameMode ? (
+                            <button 
+                                onClick={startGame}
+                                className="bg-gradient-to-r from-yellow-400 to-red-500 text-white px-8 py-4 rounded-2xl font-black text-lg shadow-[0_8px_0_rgb(154,52,18)] active:shadow-none active:translate-y-2 transition-all flex items-center gap-3 hover:scale-105"
+                            >
+                                <Icon name="Play" size={20} /> INICIAR CONEXIÓN
+                            </button>
+                        ) : (
+                            <button 
+                                onClick={() => setGameMode(false)}
+                                className="bg-slate-800 text-white px-6 py-4 rounded-2xl font-bold active:translate-y-1 transition-all border-2 border-white/10"
+                            >
+                                DETENER
+                            </button>
+                        )}
+                    </div>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<HeadquartersConsole />);
+    </script>
+</body>
+</html>
